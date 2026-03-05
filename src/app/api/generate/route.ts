@@ -28,6 +28,10 @@ function isAIConfigured(): boolean {
 function generateFallbackResume(data: {
     fullName: string;
     email: string;
+    phone: string;
+    location: string;
+    linkedin?: string;
+    github?: string;
     targetRole: string;
     experience: string;
     education: string;
@@ -38,8 +42,17 @@ function generateFallbackResume(data: {
         .map((s: string) => s.trim())
         .filter(Boolean);
 
+    const contactLinks = [
+        data.email,
+        data.phone,
+        data.location,
+        data.linkedin && `[LinkedIn](${data.linkedin})`,
+        data.github && `[GitHub](${data.github})`
+    ].filter(Boolean).join(" | ");
+
     return `# ${data.fullName}
-**${data.email}** | **${data.targetRole}**
+**${data.targetRole}**
+${contactLinks}
 
 ---
 
@@ -71,12 +84,12 @@ ${skillList.map((s) => `• ${s}`).join("\n")}
 export async function POST(req: Request) {
     try {
         const body = await req.json();
-        const { fullName, email, targetRole, experience, education, skills } = body;
+        const { fullName, email, phone, location, linkedin, github, targetRole, experience, education, skills } = body;
 
         // Validation
-        if (!fullName || !email || !targetRole || !experience || !skills) {
+        if (!fullName || !email || !phone || !location || !targetRole || !experience || !skills) {
             return NextResponse.json(
-                { error: "All fields are required (fullName, email, targetRole, experience, skills)" },
+                { error: "All required fields must be provided (fullName, email, phone, location, targetRole, experience, skills)" },
                 { status: 400 }
             );
         }
@@ -87,40 +100,41 @@ export async function POST(req: Request) {
             const prompt = `
 You are a professional resume writer and ATS optimization expert.
 
-Create a modern, ATS-friendly professional resume using the details below.
+Create a modern, highly concise, 1-page ATS-friendly professional resume using the details below.
 
-Follow this strict structure:
+Follow this strict structure EXACTLY using Markdown:
 
-1. Professional Summary (3-4 strong lines)
-2. Skills (bullet points)
-3. Education (formatted properly)
-4. Projects (with impact and measurable results)
-5. Work Experience (bullet points with action verbs and achievements)
+1. Header (Name as H1, Role as bold, then contact info on one line)
+2. Professional Summary (MAX 2-3 strong lines)
+3. Skills (1 concise comma-separated list or short bullet points)
+4. Work Experience (Strictly bullet points with action verbs, keep it brief and impactful, MAX 3-4 bullets per job)
+5. Projects (Optional, keep to 1-2 lines)
+6. Education (formatted properly, 1 line if possible)
 
 Rules:
-- Use powerful action verbs
-- Make it concise and professional
-- Add quantified achievements if possible
-- Format cleanly using proper headings
-- No unnecessary explanation outside resume
+- MUST keep the entire resume concise and easily fit on one page. Do NOT write too much data.
+- Use powerful action verbs.
+- Add quantified achievements if possible.
+- Format cleanly using proper Markdown headings.
+- No unnecessary explanation outside the resume content.
 
 Candidate Details:
 Name: ${fullName}
-Email: ${email}
-Target Job Role: ${targetRole}
+Role: ${targetRole}
+Contact Info: Email: ${email} | Phone: ${phone} | Location: ${location} | LinkedIn: ${linkedin || 'N/A'} | GitHub: ${github || 'N/A'}
 Education: ${education || "Not provided"}
 Skills: ${skills}
 Projects: ${body.projects || "Included in experience"}
 Experience: ${experience}
 
-Output only the formatted resume.
+Output ONLY the formatted resume in Markdown.
 Tailor the resume specifically for the target job role: ${targetRole}.
 Include relevant keywords for ATS optimization.
 `;
 
             try {
                 const completion = await openai.chat.completions.create({
-                    model: "llama3-8b-8192",
+                    model: "llama-3.1-8b-instant",
                     messages: [{ role: "user", content: prompt }],
                     temperature: 0.7,
                     max_tokens: 2000,
@@ -130,10 +144,10 @@ Include relevant keywords for ATS optimization.
                 const aiError = err as Error;
                 console.error("AI API Error:", aiError.message);
                 // Fall back to template if AI fails
-                generatedResume = generateFallbackResume({ fullName, email, targetRole, experience, education, skills });
+                generatedResume = generateFallbackResume({ fullName, email, phone, location, linkedin, github, targetRole, experience, education, skills });
             }
         } else {
-            generatedResume = generateFallbackResume({ fullName, email, targetRole, experience, education, skills });
+            generatedResume = generateFallbackResume({ fullName, email, phone, location, linkedin, github, targetRole, experience, education, skills });
         }
 
         const id = crypto.randomUUID();

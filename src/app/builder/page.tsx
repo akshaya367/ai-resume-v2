@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Sparkles, Send, User, Mail, Briefcase, BookOpen, Code, GraduationCap } from "lucide-react";
+import { Loader2, Sparkles, Send, User, Mail, Briefcase, BookOpen, Code, GraduationCap, MapPin, Phone, Linkedin, Github, Palette } from "lucide-react";
 import { motion } from "framer-motion";
 
 const fadeUp = {
@@ -19,18 +19,37 @@ interface FormField {
     label: string;
     icon: React.ReactNode;
     placeholder: string;
-    type: "input" | "textarea" | "email";
+    type: "input" | "textarea" | "email" | "select";
+    options?: { label: string; value: string }[];
     rows?: number;
     half?: boolean;
+    required?: boolean;
 }
 
 const fields: FormField[] = [
-    { name: "fullName", label: "Full Name", icon: <User className="w-4 h-4" />, placeholder: "John Doe", type: "input", half: true },
-    { name: "email", label: "Email Address", icon: <Mail className="w-4 h-4" />, placeholder: "john@example.com", type: "email", half: true },
-    { name: "targetRole", label: "Target Role", icon: <Briefcase className="w-4 h-4" />, placeholder: "e.g. Senior Frontend Developer at Google", type: "input" },
-    { name: "experience", label: "Professional Experience & Projects", icon: <BookOpen className="w-4 h-4" />, placeholder: "Describe your past roles, responsibilities, and key achievements. Include company names, dates, and measurable impact...", type: "textarea", rows: 5 },
-    { name: "education", label: "Education", icon: <GraduationCap className="w-4 h-4" />, placeholder: "e.g. B.Tech Computer Science, IIT Delhi (2020-2024)", type: "input" },
-    { name: "skills", label: "Skills (comma separated)", icon: <Code className="w-4 h-4" />, placeholder: "React, TypeScript, Next.js, Node.js, Python, AWS...", type: "input" },
+    { name: "fullName", label: "Full Name", icon: <User className="w-4 h-4" />, placeholder: "John Doe", type: "input", half: true, required: true },
+    { name: "email", label: "Email Address", icon: <Mail className="w-4 h-4" />, placeholder: "john@example.com", type: "email", half: true, required: true },
+    { name: "phone", label: "Phone Number", icon: <Phone className="w-4 h-4" />, placeholder: "+1 (555) 000-0000", type: "input", half: true, required: true },
+    { name: "location", label: "Location", icon: <MapPin className="w-4 h-4" />, placeholder: "New York, NY", type: "input", half: true, required: true },
+    { name: "linkedin", label: "LinkedIn URL (Optional)", icon: <Linkedin className="w-4 h-4" />, placeholder: "linkedin.com/in/johndoe", type: "input", half: true, required: false },
+    { name: "github", label: "GitHub URL (Optional)", icon: <Github className="w-4 h-4" />, placeholder: "github.com/johndoe", type: "input", half: true, required: false },
+    { name: "targetRole", label: "Target Role", icon: <Briefcase className="w-4 h-4" />, placeholder: "e.g. Senior Frontend Developer at Google", type: "input", required: true },
+    { name: "experience", label: "Professional Experience & Projects", icon: <BookOpen className="w-4 h-4" />, placeholder: "Keep it concise (1-2 sentences max per job)", type: "textarea", rows: 4, required: true },
+    { name: "education", label: "Education", icon: <GraduationCap className="w-4 h-4" />, placeholder: "e.g. B.Tech Computer Science, IIT Delhi (2020-2024)", type: "input", required: true },
+    { name: "skills", label: "Skills", icon: <Code className="w-4 h-4" />, placeholder: "React, TypeScript, Node.js...", type: "input", required: true },
+    {
+        name: "template",
+        label: "Select Resume Style",
+        icon: <Palette className="w-4 h-4" />,
+        placeholder: "",
+        type: "select",
+        required: true,
+        options: [
+            { label: "Minimal (Clean & Modern)", value: "minimal" },
+            { label: "Creative (Gradient & Bold)", value: "creative" },
+            { label: "Executive (Traditional & Formal)", value: "executive" },
+        ]
+    }
 ];
 
 export default function BuilderPage() {
@@ -40,13 +59,18 @@ export default function BuilderPage() {
     const [formData, setFormData] = useState<Record<string, string>>({
         fullName: "",
         email: "",
+        phone: "",
+        location: "",
+        linkedin: "",
+        github: "",
         targetRole: "",
         experience: "",
         education: "",
         skills: "",
+        template: "minimal"
     });
 
-    const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
         const { name, value } = e.target;
         setFormData((prev) => ({ ...prev, [name]: value }));
         if (error) setError("");
@@ -71,7 +95,8 @@ export default function BuilderPage() {
             }
 
             if (data.id) {
-                router.push(`/resume/${data.id}`);
+                // Pass the template choice to the resume page via URL parameters or save in DB
+                router.push(`/resume/${data.id}?template=${formData.template}`);
             } else {
                 throw new Error("No resume ID returned");
             }
@@ -160,7 +185,7 @@ export default function BuilderPage() {
                                         </label>
                                         {field.type === "textarea" ? (
                                             <textarea
-                                                required
+                                                required={field.required}
                                                 name={field.name}
                                                 value={formData[field.name]}
                                                 onChange={handleChange}
@@ -168,9 +193,21 @@ export default function BuilderPage() {
                                                 rows={field.rows || 4}
                                                 className="w-full glass-input rounded-xl px-4 py-3 text-white placeholder-neutral-600 resize-none"
                                             />
+                                        ) : field.type === "select" ? (
+                                            <select
+                                                required={field.required}
+                                                name={field.name}
+                                                value={formData[field.name]}
+                                                onChange={handleChange}
+                                                className="w-full glass-input rounded-xl px-4 py-3 text-white placeholder-neutral-600 appearance-none outline-none focus:ring-2 focus:ring-brand/50 bg-black/50"
+                                            >
+                                                {field.options?.map(opt => (
+                                                    <option key={opt.value} value={opt.value} className="bg-neutral-900">{opt.label}</option>
+                                                ))}
+                                            </select>
                                         ) : (
                                             <input
-                                                required
+                                                required={field.required}
                                                 type={field.type === "email" ? "email" : "text"}
                                                 name={field.name}
                                                 value={formData[field.name]}
